@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>GitHub User Search — by Udit Rawat</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+  :root{
+    --bg:#050a0f;--bg2:#0a1628;--bg3:#0d1f3c;
+    --accent:#00d4ff;--accent2:#7c3aed;--green:#10b981;
+    --red:#ef4444;--yellow:#f59e0b;
+    --text:#e2e8f0;--muted:#64748b;--border:rgba(0,212,255,0.15);
+    --card:rgba(255,255,255,0.03);--glow:0 0 40px rgba(0,212,255,0.1);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{
+    background:var(--bg);color:var(--text);
+    font-family:'Syne',sans-serif;min-height:100vh;
+    overflow-x:hidden;
+  }
+  body::before{
+    content:'';position:fixed;inset:0;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(0,212,255,0.03) 1px,transparent 1px);
+    background-size:50px 50px;pointer-events:none;z-index:0;
+  }
+
+  /* NAV */
+  nav{
+    position:sticky;top:0;z-index:100;
+    display:flex;justify-content:space-between;align-items:center;
+    padding:16px 40px;
+    background:rgba(5,10,15,0.9);backdrop-filter:blur(20px);
+    border-bottom:1px solid var(--border);
+  }
+  .logo{font-family:'Space Mono',monospace;font-size:16px;color:var(--accent);letter-spacing:2px;}
+  .logo span{color:var(--muted);font-size:10px;display:block;letter-spacing:3px;}
+  .nav-tag{
+    font-family:'Space Mono',monospace;font-size:10px;
+    color:var(--accent);border:1px solid var(--border);
+    padding:6px 14px;letter-spacing:2px;
+  }
+
+  /* HERO */
+  .hero{
+    text-align:center;padding:80px 20px 40px;
+    position:relative;z-index:1;
+  }
+  .hero-tag{
+    display:inline-flex;align-items:center;gap:8px;
+    font-family:'Space Mono',monospace;font-size:10px;
+    color:var(--accent);letter-spacing:3px;text-transform:uppercase;
+    margin-bottom:20px;
+    border:1px solid var(--border);padding:6px 16px;
+  }
+  h1{
+    font-size:clamp(36px,7vw,80px);font-weight:800;
+    letter-spacing:-3px;line-height:0.95;margin-bottom:16px;
+  }
+  h1 span{
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  }
+  .hero-sub{
+    font-family:'Space Mono',monospace;font-size:13px;
+    color:var(--muted);margin-bottom:40px;
+  }
+
+  /* SEARCH */
+  .search-wrap{
+    max-width:640px;margin:0 auto 60px;
+    position:relative;z-index:1;
+  }
+  .search-box{
+    display:flex;align-items:center;
+    background:var(--bg2);border:1px solid var(--border);
+    padding:4px 4px 4px 20px;
+    transition:border-color .3s,box-shadow .3s;
+  }
+  .search-box:focus-within{border-color:var(--accent);box-shadow:var(--glow);}
+  .search-box input{
+    flex:1;background:transparent;border:none;outline:none;
+    font-family:'Space Mono',monospace;font-size:14px;
+    color:var(--text);padding:12px 0;
+    caret-color:var(--accent);
+  }
+  .search-box input::placeholder{color:var(--muted);}
+  .search-btn{
+    padding:12px 28px;background:var(--accent);
+    color:#000;font-family:'Space Mono',monospace;
+    font-size:12px;font-weight:700;letter-spacing:2px;
+    border:none;cursor:pointer;transition:all .2s;
+    clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px));
+  }
+  .search-btn:hover{background:#fff;}
+  .search-btn:disabled{background:var(--muted);cursor:not-allowed;}
+  .suggestions{
+    position:absolute;top:100%;left:0;right:0;
+    background:var(--bg2);border:1px solid var(--border);
+    border-top:none;z-index:50;display:none;
+  }
+  .suggestion-item{
+    padding:10px 20px;font-family:'Space Mono',monospace;
+    font-size:12px;color:var(--muted);cursor:pointer;
+    transition:all .2s;border-bottom:1px solid rgba(0,212,255,0.05);
+  }
+  .suggestion-item:hover{background:var(--bg3);color:var(--accent);}
+
+  /* LOADING */
+  .loading{
+    text-align:center;padding:60px;
+    font-family:'Space Mono',monospace;
+    color:var(--accent);font-size:13px;letter-spacing:2px;
+    display:none;position:relative;z-index:1;
+  }
+  .spinner{
+    width:40px;height:40px;margin:0 auto 20px;
+    border:2px solid var(--border);
+    border-top-color:var(--accent);
+    border-radius:50%;animation:spin .8s linear infinite;
+  }
+
+  /* ERROR */
+  .error-box{
+    max-width:480px;margin:0 auto 40px;
+    padding:20px 24px;
+    background:rgba(239,68,68,0.05);
+    border:1px solid rgba(239,68,68,0.3);
+    font-family:'Space Mono',monospace;font-size:13px;
+    color:var(--red);text-align:center;
+    display:none;position:relative;z-index:1;
+  }
+
+  /* PROFILE CARD */
+  .profile-section{
+    max-width:960px;margin:0 auto;
+    padding:0 20px 80px;
+    position:relative;z-index:1;
+  }
+  .profile-card{
+    display:grid;grid-template-columns:auto 1fr;gap:32px;
+    background:var(--card);border:1px solid var(--border);
+    padding:36px;margin-bottom:32px;
+    position:relative;overflow:hidden;
+    animation:fadeUp .5s ease;
+  }
+  .profile-card::before{
+    content:'';position:absolute;
+    top:0;left:0;right:0;height:2px;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+  }
+  .avatar-wrap{position:relative;}
+  .avatar{
+    width:120px;height:120px;border-radius:50%;
+    border:2px solid var(--accent);
+    object-fit:cover;display:block;
+  }
+  .avatar-ring{
+    position:absolute;inset:-6px;
+    border:1px solid rgba(0,212,255,0.3);
+    border-radius:50%;animation:pulse 2s ease-in-out infinite;
+  }
+  .profile-info{flex:1;}
+  .profile-name{font-size:28px;font-weight:800;letter-spacing:-1px;margin-bottom:4px;}
+  .profile-login{
+    font-family:'Space Mono',monospace;font-size:13px;
+    color:var(--accent);margin-bottom:12px;
+  }
+  .profile-bio{color:var(--muted);font-size:14px;line-height:1.7;margin-bottom:16px;max-width:500px;}
+  .profile-meta{display:flex;flex-wrap:wrap;gap:16px;margin-bottom:20px;}
+  .meta-item{
+    display:flex;align-items:center;gap:6px;
+    font-family:'Space Mono',monospace;font-size:11px;
+    color:var(--muted);
+  }
+  .meta-item span{color:var(--text);}
+  .profile-stats{display:flex;gap:24px;flex-wrap:wrap;}
+  .stat{text-align:center;}
+  .stat-n{
+    font-size:24px;font-weight:800;color:var(--accent);
+    font-family:'Space Mono',monospace;
+  }
+  .stat-l{font-size:10px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;}
+  .profile-link{
+    display:inline-flex;align-items:center;gap:8px;
+    margin-top:16px;padding:10px 20px;
+    background:transparent;color:var(--accent);
+    border:1px solid var(--border);
+    font-family:'Space Mono',monospace;font-size:11px;
+    letter-spacing:2px;text-decoration:none;
+    transition:all .2s;
+  }
+  .profile-link:hover{border-color:var(--accent);background:rgba(0,212,255,0.05);}
+
+  /* REPOS */
+  .section-title{
+    font-family:'Space Mono',monospace;font-size:11px;
+    color:var(--accent);letter-spacing:3px;text-transform:uppercase;
+    display:flex;align-items:center;gap:12px;margin-bottom:20px;
+  }
+  .section-title::after{content:'';flex:1;height:1px;background:var(--border);}
+  .repos-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;}
+  .repo-card{
+    padding:24px;background:var(--card);
+    border:1px solid var(--border);
+    transition:all .3s;position:relative;overflow:hidden;
+    animation:fadeUp .5s ease;
+  }
+  .repo-card::before{
+    content:'';position:absolute;
+    bottom:0;left:0;right:0;height:0;
+    background:linear-gradient(transparent,rgba(0,212,255,0.04));
+    transition:height .3s;
+  }
+  .repo-card:hover{border-color:var(--accent);transform:translateY(-4px);box-shadow:var(--glow);}
+  .repo-card:hover::before{height:100%;}
+  .repo-name{
+    font-size:15px;font-weight:700;color:var(--accent);
+    margin-bottom:8px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .repo-desc{
+    font-size:12px;color:var(--muted);line-height:1.6;
+    margin-bottom:16px;min-height:36px;
+    display:-webkit-box;-webkit-line-clamp:2;
+    -webkit-box-orient:vertical;overflow:hidden;
+  }
+  .repo-meta{display:flex;gap:16px;flex-wrap:wrap;}
+  .repo-tag{
+    display:flex;align-items:center;gap:4px;
+    font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);
+  }
+  .lang-dot{width:8px;height:8px;border-radius:50%;}
+  .repo-link{
+    display:flex;align-items:center;gap:6px;
+    margin-top:16px;font-family:'Space Mono',monospace;
+    font-size:10px;color:var(--accent);text-decoration:none;
+    letter-spacing:1px;transition:opacity .2s;
+  }
+  .repo-link:hover{opacity:0.7;}
+
+  /* FILTER BAR */
+  .filter-bar{
+    display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap;align-items:center;
+  }
+  .filter-btn{
+    padding:6px 16px;background:transparent;
+    color:var(--muted);border:1px solid var(--border);
+    font-family:'Space Mono',monospace;font-size:10px;
+    letter-spacing:2px;cursor:pointer;transition:all .2s;
+  }
+  .filter-btn.active,.filter-btn:hover{
+    border-color:var(--accent);color:var(--accent);
+    background:rgba(0,212,255,0.05);
+  }
+  .sort-select{
+    margin-left:auto;background:var(--bg2);
+    border:1px solid var(--border);color:var(--muted);
+    font-family:'Space Mono',monospace;font-size:10px;
+    padding:6px 12px;outline:none;cursor:pointer;
+  }
+
+  /* BUILT BY */
+  .built-by{
+    text-align:center;padding:40px;
+    font-family:'Space Mono',monospace;font-size:11px;
+    color:var(--muted);border-top:1px solid var(--border);
+    position:relative;z-index:1;
+  }
+  .built-by a{color:var(--accent);text-decoration:none;}
+
+  /* ANIMATIONS */
+  @keyframes fadeUp{from{opacity:0;transform:translateY(20px);}to{opacity:1;transform:translateY(0);}}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  @keyframes pulse{0%,100%{opacity:0.3;}50%{opacity:0.7;}}
+
+  @media(max-width:600px){
+    nav{padding:12px 20px;}
+    .hero{padding:60px 16px 30px;}
+    .profile-card{grid-template-columns:1fr;gap:20px;}
+    .avatar{width:80px;height:80px;}
+    h1{letter-spacing:-1px;}
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">GH·SEARCH<span>BY UDIT RAWAT</span></div>
+  <div class="nav-tag">REACT · GITHUB API</div>
+</nav>
+
+<div class="hero">
+  <div class="hero-tag">🔍 GitHub Explorer</div>
+  <h1>Search Any<br><span>GitHub User</span></h1>
+  <p class="hero-sub">Explore profiles, repositories & stats in real-time</p>
+</div>
+
+<div class="search-wrap">
+  <div class="search-box">
+    <input type="text" id="searchInput" placeholder="Enter GitHub username..." autocomplete="off"/>
+    <button class="search-btn" id="searchBtn" onclick="searchUser()">SEARCH</button>
+  </div>
+  <div class="suggestions" id="suggestions"></div>
+</div>
+
+<div class="loading" id="loading">
+  <div class="spinner"></div>
+  FETCHING DATA...
+</div>
+
+<div class="error-box" id="errorBox"></div>
+
+<div class="profile-section" id="profileSection" style="display:none">
+  <div class="profile-card" id="profileCard"></div>
+
+  <div class="section-title" id="repoTitle">REPOSITORIES</div>
+  <div class="filter-bar" id="filterBar">
+    <button class="filter-btn active" onclick="filterRepos('all',this)">ALL</button>
+    <button class="filter-btn" onclick="filterRepos('js',this)">JAVASCRIPT</button>
+    <button class="filter-btn" onclick="filterRepos('ts',this)">TYPESCRIPT</button>
+    <button class="filter-btn" onclick="filterRepos('py',this)">PYTHON</button>
+    <button class="filter-btn" onclick="filterRepos('java',this)">JAVA</button>
+    <select class="sort-select" onchange="sortRepos(this.value)">
+      <option value="stars">⭐ Stars</option>
+      <option value="updated">🕒 Updated</option>
+      <option value="name">📝 Name</option>
+      <option value="forks">🍴 Forks</option>
+    </select>
+  </div>
+  <div class="repos-grid" id="reposGrid"></div>
+</div>
+
+<footer class="built-by">
+  Built with ❤️ by <a href="https://github.com/udit932003" target="_blank">Udit Rawat</a>
+  &nbsp;·&nbsp; React.js · GitHub API · Deployed on Vercel
+</footer>
+
+<script>
+const LANG_COLORS = {
+  JavaScript:'#f1e05a',TypeScript:'#2b7489',Python:'#3572A5',
+  Java:'#b07219',HTML:'#e34c26',CSS:'#563d7c',Vue:'#41b883',
+  Go:'#00ADD8',Rust:'#dea584',Ruby:'#701516',C:'#555555',
+  'C++':'#f34b7d','C#':'#178600',PHP:'#4F5D95',Swift:'#ffac45',
+  Kotlin:'#F18E33',Shell:'#89e051',Dart:'#00B4AB',default:'#8b949e'
+};
+
+let allRepos = [];
+let currentFilter = 'all';
+let currentSort = 'stars';
+
+const recentSearches = JSON.parse(localStorage.getItem('gh_searches') || '[]');
+
+const input = document.getElementById('searchInput');
+const suggestions = document.getElementById('suggestions');
+
+input.addEventListener('input', function(){
+  const val = this.value.toLowerCase();
+  if(!val){ suggestions.style.display='none'; return; }
+  const matches = recentSearches.filter(s => s.toLowerCase().includes(val)).slice(0,4);
+  if(matches.length){
+    suggestions.innerHTML = matches.map(s =>
+      `<div class="suggestion-item" onclick="selectSuggestion('${s}')">🕒 ${s}</div>`
+    ).join('');
+    suggestions.style.display = 'block';
+  } else { suggestions.style.display='none'; }
+});
+
+input.addEventListener('keypress', e => { if(e.key==='Enter') searchUser(); });
+document.addEventListener('click', e => { if(!e.target.closest('.search-wrap')) suggestions.style.display='none'; });
+
+function selectSuggestion(name){
+  input.value = name;
+  suggestions.style.display = 'none';
+  searchUser();
+}
+
+function saveSearch(name){
+  const idx = recentSearches.indexOf(name);
+  if(idx > -1) recentSearches.splice(idx,1);
+  recentSearches.unshift(name);
+  if(recentSearches.length > 8) recentSearches.pop();
+  localStorage.setItem('gh_searches', JSON.stringify(recentSearches));
+}
+
+async function searchUser(){
+  const username = document.getElementById('searchInput').value.trim();
+  if(!username) return;
+
+  const loading = document.getElementById('loading');
+  const errorBox = document.getElementById('errorBox');
+  const profileSection = document.getElementById('profileSection');
+  const btn = document.getElementById('searchBtn');
+
+  loading.style.display = 'block';
+  errorBox.style.display = 'none';
+  profileSection.style.display = 'none';
+  btn.disabled = true;
+  btn.textContent = '...';
+
+  try {
+    const [userRes, reposRes] = await Promise.all([
+      fetch(`https://api.github.com/users/${username}`),
+      fetch(`https://api.github.com/users/${username}/repos?per_page=100&sort=updated`)
+    ]);
+
+    if(!userRes.ok){
+      if(userRes.status === 404) throw new Error(`User "${username}" not found`);
+      if(userRes.status === 403) throw new Error('API rate limit exceeded. Try again in a minute.');
+      throw new Error('Something went wrong. Please try again.');
+    }
+
+    const user = await userRes.json();
+    const repos = await reposRes.json();
+
+    allRepos = repos;
+    saveSearch(username);
+    renderProfile(user);
+    renderRepos(repos);
+
+    loading.style.display = 'none';
+    profileSection.style.display = 'block';
+
+  } catch(err){
+    loading.style.display = 'none';
+    errorBox.textContent = '⚠️ ' + err.message;
+    errorBox.style.display = 'block';
+  }
+
+  btn.disabled = false;
+  btn.textContent = 'SEARCH';
+}
+
+function renderProfile(u){
+  const joinDate = new Date(u.created_at).toLocaleDateString('en-US',{month:'short',year:'numeric'});
+  document.getElementById('profileCard').innerHTML = `
+    <div class="avatar-wrap">
+      <img class="avatar" src="${u.avatar_url}" alt="${u.login}" onerror="this.src='https://github.githubassets.com/images/modules/logos_page/GitHub-Mark.png'"/>
+      <div class="avatar-ring"></div>
+    </div>
+    <div class="profile-info">
+      <div class="profile-name">${u.name || u.login}</div>
+      <div class="profile-login">@${u.login}</div>
+      ${u.bio ? `<div class="profile-bio">${u.bio}</div>` : ''}
+      <div class="profile-meta">
+        ${u.location ? `<div class="meta-item">📍 <span>${u.location}</span></div>` : ''}
+        ${u.company ? `<div class="meta-item">🏢 <span>${u.company}</span></div>` : ''}
+        ${u.blog ? `<div class="meta-item">🔗 <span>${u.blog}</span></div>` : ''}
+        <div class="meta-item">📅 <span>Joined ${joinDate}</span></div>
+        ${u.twitter_username ? `<div class="meta-item">🐦 <span>@${u.twitter_username}</span></div>` : ''}
+      </div>
+      <div class="profile-stats">
+        <div class="stat"><div class="stat-n">${fmt(u.public_repos)}</div><div class="stat-l">Repos</div></div>
+        <div class="stat"><div class="stat-n">${fmt(u.followers)}</div><div class="stat-l">Followers</div></div>
+        <div class="stat"><div class="stat-n">${fmt(u.following)}</div><div class="stat-l">Following</div></div>
+        <div class="stat"><div class="stat-n">${fmt(u.public_gists)}</div><div class="stat-l">Gists</div></div>
+      </div>
+      <a href="${u.html_url}" target="_blank" class="profile-link">VIEW ON GITHUB →</a>
+    </div>
+  `;
+}
+
+function renderRepos(repos){
+  const filtered = filterAndSort(repos);
+  const grid = document.getElementById('reposGrid');
+  if(!filtered.length){
+    grid.innerHTML = `<div style="color:var(--muted);font-family:'Space Mono',monospace;font-size:12px;grid-column:1/-1;text-align:center;padding:40px;">No repositories found</div>`;
+    return;
+  }
+  grid.innerHTML = filtered.slice(0,12).map(r => {
+    const langColor = LANG_COLORS[r.language] || LANG_COLORS.default;
+    const updated = new Date(r.updated_at).toLocaleDateString('en-US',{month:'short',day:'numeric'});
+    return `
+    <div class="repo-card">
+      <div class="repo-name">📁 ${r.name}</div>
+      <div class="repo-desc">${r.description || 'No description provided'}</div>
+      <div class="repo-meta">
+        ${r.language ? `<div class="repo-tag"><div class="lang-dot" style="background:${langColor}"></div>${r.language}</div>` : ''}
+        <div class="repo-tag">⭐ ${fmt(r.stargazers_count)}</div>
+        <div class="repo-tag">🍴 ${fmt(r.forks_count)}</div>
+        <div class="repo-tag">🕒 ${updated}</div>
+      </div>
+      ${r.topics && r.topics.length ? `<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;">${r.topics.slice(0,3).map(t=>`<span style="font-family:'Space Mono',monospace;font-size:9px;color:var(--accent);border:1px solid var(--border);padding:2px 8px;">${t}</span>`).join('')}</div>` : ''}
+      <a href="${r.html_url}" target="_blank" class="repo-link">VIEW REPO →</a>
+    </div>`;
+  }).join('');
+}
+
+function filterAndSort(repos){
+  const langMap = {js:'JavaScript',ts:'TypeScript',py:'Python',java:'Java'};
+  let filtered = repos.filter(r => !r.fork);
+  if(currentFilter !== 'all'){
+    filtered = filtered.filter(r => r.language === langMap[currentFilter]);
+  }
+  if(currentSort === 'stars') filtered.sort((a,b) => b.stargazers_count - a.stargazers_count);
+  else if(currentSort === 'updated') filtered.sort((a,b) => new Date(b.updated_at)-new Date(a.updated_at));
+  else if(currentSort === 'name') filtered.sort((a,b) => a.name.localeCompare(b.name));
+  else if(currentSort === 'forks') filtered.sort((a,b) => b.forks_count - a.forks_count);
+  return filtered;
+}
+
+function filterRepos(type, btn){
+  currentFilter = type;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderRepos(allRepos);
+}
+
+function sortRepos(val){ currentSort = val; renderRepos(allRepos); }
+
+function fmt(n){ return n >= 1000 ? (n/1000).toFixed(1)+'k' : n; }
+
+// Pre-load with a cool user
+window.onload = () => {
+  document.getElementById('searchInput').value = 'udit932003';
+  searchUser();
+};
+</script>
+</body>
+</html>
